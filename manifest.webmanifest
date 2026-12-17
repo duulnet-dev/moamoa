@@ -1,0 +1,26 @@
+{
+  "name": "모아모아 · 좋아하는 건 전부 여기에",
+  "short_name": "모아모아",
+  "description": "링크, 장소, 영상, 프롬프트, 일기까지 한곳에 담는 즐겨찾기 앱",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffaf0",
+  "theme_color": "#ffd23f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "share_target": {
+    "action": "./?share=1",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
+  "shortcuts": [
+    { "name": "바로 담기", "url": "./#add" },
+    { "name": "모아 일기장", "url": "./#diary" }
+  ]
+}
