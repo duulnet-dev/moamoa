@@ -4144,17 +4144,26 @@ async function gemCall(input, opts = {}, wantJson = false){
   const body = {contents, generationConfig:{temperature:wantJson ? .3 : .7}};
   if(opts.webSearch) body.tools = [{google_search:{}}];
   else if(wantJson) body.generationConfig.responseMimeType = 'application/json';
-  let r;
-  try{
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gemModel())}:generateContent`, {method:'POST', signal:opts.signal, headers:{'Content-Type':'application/json', 'x-goog-api-key':key}, body:JSON.stringify(body)});
-  }catch(e){ if(e.name === 'AbortError') throw gemErr('멈췄어요.', 'cancelled'); throw gemErr('AI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
-  const j = await r.json().catch(() => ({}));
+  /* 붐빌 때(503)나 잠깐 한도(429)일 때는 잠시 뒤 다시, 그래도 안 되면 가벼운 모델로 바꿔서 시도해요 */
+  const models = [...new Set([gemModel(), 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash'])];
+  let r, j = {}, lastBusy = false;
+  for(let n = 0; n < models.length + 1; n++){
+    const model = models[Math.min(n, models.length - 1)];
+    if(n) await sleep(n === 1 ? 1500 : 800);
+    try{
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:'POST', signal:opts.signal, headers:{'Content-Type':'application/json', 'x-goog-api-key':key}, body:JSON.stringify(body)});
+    }catch(e){ if(e.name === 'AbortError') throw gemErr('멈췄어요.', 'cancelled'); throw gemErr('AI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+    j = await r.json().catch(() => ({}));
+    lastBusy = r.status === 503 || r.status === 500 || (r.status === 429 && !/quota|per day|limit: 0/i.test((j.error && j.error.message) || ''));
+    if(r.ok || !lastBusy) break;
+  }
   if(!r.ok){
     const m = (j.error && j.error.message) || r.statusText;
     if(r.status === 400 && /API key/i.test(m)) throw gemErr('Gemini API 키가 맞지 않아요. 설정에서 다시 넣어 주세요.');
     if(r.status === 403) throw gemErr('이 키로는 Gemini를 쓸 수 없어요. AI Studio에서 새 키를 받아 주세요.');
     if(r.status === 404) throw gemErr(`"${gemModel()}" 모델을 찾지 못했어요. 설정에서 모델 이름을 바꿔 주세요.`);
-    if(r.status === 429) throw gemErr('AI 사용 한도에 걸렸어요. 잠시 뒤 다시 해 주세요.');
+    if(r.status === 429) throw gemErr('오늘 무료 사용 한도를 다 썼거나 너무 자주 불렀어요. 잠시 뒤(또는 내일) 다시 해 주세요. 돈은 나가지 않아요.');
+    if(lastBusy) throw gemErr('지금 구글 AI가 많이 붐벼요. 1~2분 뒤에 다시 해 주세요. (키는 잘 연결되어 있어요)');
     throw gemErr('Gemini 오류: ' + m);
   }
   const txt = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('').trim();
