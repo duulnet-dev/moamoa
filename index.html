@@ -4203,7 +4203,7 @@ function drawDrive(){
   $('#askBody').innerHTML = `<div class="drv">
     <h4>☁️ 구글 드라이브 동기화</h4>${fileBox}${syncBox}
     <h4 style="margin-top:22px">✨ AI 설정 (Gemini)</h4>
-    <p class="hint">AI 자동 정리, 사이트 설명 채우기, AI 도우미 모모, 일기 답장에 써요. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 무료 API 키를 받아 붙여 넣으세요. 키는 이 기기에만 저장되고 드라이브로 올라가지 않아요.${lsGet('pw2-gemkey') && !lsGet('moamoa.gemkey') ? ' 지금은 월넷 프롬프트 스튜디오에 넣은 키를 같이 쓰고 있어요.' : ''}</p>
+    <p class="hint">AI 자동 정리, 사이트 설명 채우기, AI 도우미 모모, 일기 답장에 써요. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 "Create API key"로 무료 키를 만들어 붙여 넣으세요. <b>결제(Billing)를 등록하지 않은 키는 돈이 나가지 않아요.</b> 한도를 넘으면 잠깐 멈출 뿐이에요. 키는 이 기기에만 저장되고 드라이브로 올라가지 않아요.${lsGet('pw2-gemkey') && !lsGet('moamoa.gemkey') ? ' 지금은 월넷 프롬프트 스튜디오에 넣은 키를 같이 쓰고 있어요.' : ''}</p>
     <div class="f"><label for="gemKeyIn">Gemini API 키</label><input id="gemKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" value="${esc(k)}"></div>
     <div class="f"><label for="gemModelIn">모델 (보통은 그대로 두세요)</label><input id="gemModelIn" spellcheck="false" value="${esc(gemModel())}"></div>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-main" data-drv="gemsave">저장하고 시험하기</button>${k ? '<button type="button" class="btn btn-ghost" data-drv="gemdel">키 지우기</button>' : ''}</div>
