@@ -4150,10 +4150,20 @@ async function gemCall(input, opts = {}, wantJson = false){
   for(let n = 0; n < models.length + 1; n++){
     const model = models[Math.min(n, models.length - 1)];
     if(n) await sleep(n === 1 ? 1500 : 800);
+    /* 한 번에 20초까지만 기다리고, 넘으면 다음 모델로 */
+    const tc = new AbortController(); let timedOut = false;
+    const tm = setTimeout(() => { timedOut = true; tc.abort(); }, 20000);
+    const onUser = () => tc.abort(); if(opts.signal) opts.signal.addEventListener('abort', onUser, {once:true});
     try{
-      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:'POST', signal:opts.signal, headers:{'Content-Type':'application/json', 'x-goog-api-key':key}, body:JSON.stringify(body)});
-    }catch(e){ if(e.name === 'AbortError') throw gemErr('멈췄어요.', 'cancelled'); throw gemErr('AI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
-    j = await r.json().catch(() => ({}));
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method:'POST', signal:tc.signal, headers:{'Content-Type':'application/json', 'x-goog-api-key':key}, body:JSON.stringify(body)});
+      j = await r.json().catch(() => ({}));
+    }catch(e){
+      clearTimeout(tm);
+      if(timedOut){ lastBusy = true; r = {ok:false, status:504, statusText:'timeout'}; j = {}; continue; }
+      if(e.name === 'AbortError') throw gemErr('멈췄어요.', 'cancelled');
+      throw gemErr('AI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
+    }
+    clearTimeout(tm); if(opts.signal) opts.signal.removeEventListener('abort', onUser);
     lastBusy = r.status === 503 || r.status === 500 || (r.status === 429 && !/quota|per day|limit: 0/i.test((j.error && j.error.message) || ''));
     if(r.ok || !lastBusy) break;
   }
