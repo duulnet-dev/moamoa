@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모아모아 옮기기</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fffaf0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#2d2a32}
+  .box{background:#fff;border-radius:28px;box-shadow:0 10px 40px rgba(0,0,0,.08);padding:36px 40px;max-width:520px;text-align:center}
+  h1{font-size:26px;margin:8px 0 6px}
+  p{color:#6b6175;line-height:1.7;margin:8px 0}
+  .big{font-size:56px}
+  .stat{display:flex;gap:10px;justify-content:center;margin:18px 0}
+  .stat div{background:#fff6e0;border-radius:16px;padding:10px 16px;font-weight:800}
+  .stat small{display:block;font-weight:600;color:#7a7385;font-size:12px}
+  button{border:none;background:#ff6b9d;color:#fff;font-weight:800;font-size:18px;border-radius:999px;padding:16px 28px;cursor:pointer;box-shadow:0 5px 0 #d94f80;margin-top:8px}
+  button:disabled{opacity:.5;cursor:default}
+  .msg{margin-top:16px;font-weight:700;min-height:24px}
+  .ok{color:#2a9d6f}.err{color:#e5484d}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="big">📦</div>
+  <h1>모아모아 옮기기</h1>
+  <p>이 컴퓨터의 파일 버전(moamoa-v4.html)에 담아둔 내용을<br><b>인터넷 주소의 모아모아</b>로 옮겨요.</p>
+  <div class="stat" id="stat"></div>
+  <button id="go">🚀 웹 모아모아로 옮기기</button>
+  <div class="msg" id="msg"></div>
+  <p style="font-size:13px">옮겨도 이 컴퓨터의 내용은 지워지지 않아요.</p>
+</div>
+<script>
+(function(){
+  var WEB = 'https://duulnet-dev.github.io/moamoa/#fromfile';
+  function get(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
+  var backup = {app:'moamoa', version:4, exported:new Date().toISOString(),
+    items:get('moamoa.items.v1', []), cols:get('moamoa.cols.v1', []), subs:get('moamoa.subs.v1', {}),
+    subsFull:get('moamoa.subsFull.v1', {}), prefs:get('moamoa.prefs.v1', {}), diary:get('moamoa.diary.v1', [])};
+  if(!Array.isArray(backup.items)) backup.items = [];
+  var $ = function(id){ return document.getElementById(id); };
+  $('stat').innerHTML = '<div>' + backup.items.length + '<small>카드</small></div><div>' + (backup.cols || []).length + '<small>모음집</small></div><div>' + (backup.diary || []).length + '<small>일기</small></div>';
+  if(!backup.items.length && !(backup.diary || []).length){
+    $('go').disabled = true;
+    $('msg').className = 'msg err';
+    $('msg').innerHTML = '이 브라우저에는 저장된 모아모아 내용이 없어요.<br>moamoa-v4.html을 열 때 쓰던 브라우저(예: 크롬)로 이 파일을 열어 주세요.';
+    return;
+  }
+  var win = null, sent = false;
+  window.addEventListener('message', function(e){
+    var d = e.data || {};
+    if(d.type === 'moamoa-ready' && win && e.source === win && !sent){
+      sent = true;
+      win.postMessage({type:'moamoa-move', backup:backup}, 'https://duulnet-dev.github.io');
+      $('msg').className = 'msg'; $('msg').textContent = '새 창에서 "가져오기"를 눌러 주세요 👉';
+    }
+    if(d.type === 'moamoa-move-done' && e.source === win){
+      $('msg').className = d.ok ? 'msg ok' : 'msg err';
+      $('msg').textContent = d.ok ? '🎉 다 옮겼어요! 이제 웹 주소의 모아모아를 쓰시면 돼요. 이 창은 닫아도 돼요.' : '옮기기를 취소했어요. 다시 하려면 버튼을 눌러 주세요.';
+      if(!d.ok){ sent = false; $('go').disabled = false; }
+    }
+  });
+  $('go').onclick = function(){
+    sent = false;
+    win = window.open(WEB, 'moamoa-web');
+    if(!win){ $('msg').className = 'msg err'; $('msg').textContent = '새 창이 막혔어요. 주소창 오른쪽의 팝업 차단을 풀고 다시 눌러 주세요.'; return; }
+    $('go').disabled = true;
+    $('msg').className = 'msg'; $('msg').textContent = '웹 모아모아를 여는 중이에요…';
+    setTimeout(function(){ if(!sent){ $('go').disabled = false; $('msg').className = 'msg err'; $('msg').textContent = '연결이 안 됐어요. 새 창이 다 열린 뒤 버튼을 한 번 더 눌러 주세요.'; } }, 20000);
+  };
+})();
+</script>
+</body>
+</html>
