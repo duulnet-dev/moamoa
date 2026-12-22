@@ -705,7 +705,7 @@ body.cardDrag #cats .cat[data-cat],body.cardDrag #cols .cat,body.cardDrag #subCh
 
     <h3 id="h12">☁️ 12. 동기화와 백업</h3>
     <p><b>모든 기기 동기화</b>: Claude에 올린 모아모아 링크를 열면, 같은 Claude 계정으로 로그인한 모든 기기(휴대폰, 태블릿, 다른 컴퓨터)에서 같은 내용이 실시간으로 보여요. 한쪽에서 담으면 다른 쪽에도 몇 초 안에 나타나요. 내 보관함은 나만 볼 수 있어요. 링크를 다른 사람에게 공유하더라도 그 사람에게는 자기만의 빈 보관함이 보여요.</p>
-    <p><b>인터넷 주소 버전 (구글 드라이브 동기화)</b>: <a href="https://duulnet-dev.github.io/moamoa/" target="_blank" rel="noopener">https://duulnet-dev.github.io/moamoa/</a> 에서 열면, 오른쪽 위 저장 상태 버튼(또는 ⋯ → ☁️ 동기화·AI 설정)에서 <b>구글 드라이브 연결</b>을 누르세요. 내 드라이브의 「모아모아」 폴더 안 moamoa.json에 저장되고, 같은 구글 계정으로 연결한 PC·노트북·휴대폰 어디서든 같은 내용이 보여요. 카드를 고치면 3초 뒤에 저장되고, 다른 기기 내용은 앱을 다시 볼 때와 2분마다 받아와요. 구글 로그인은 1시간쯤 유지되고, 그 뒤엔 저장 상태 버튼을 한 번 눌러 주면 돼요. 인터넷이 없어도 이 기기에 먼저 저장되고, 연결되면 맞춰져요.</p>
+    <p><b>인터넷 주소 버전 (구글 드라이브 동기화)</b>: <a href="https://duulnet-dev.github.io/moamoa/" target="_blank" rel="noopener">https://duulnet-dev.github.io/moamoa/</a> 에서 열면, 오른쪽 위 저장 상태 버튼(또는 ⋯ → ☁️ 동기화·AI 설정)에서 <b>구글 드라이브 연결</b>을 누르세요. 내 드라이브의 「모아모아」 폴더 안 moamoa.json에 저장되고, 같은 구글 계정으로 연결한 PC·노트북·휴대폰 어디서든 같은 내용이 보여요. 카드를 고치면 1초쯤 뒤에 올라가고, 다른 기기 내용은 앱을 다시 볼 때와 화면이 켜진 동안 15초마다 확인해서 받아와요. 구글 로그인은 1시간쯤 유지되고, 그 뒤엔 저장 상태 버튼을 한 번 눌러 주면 돼요. 인터넷이 없어도 이 기기에 먼저 저장되고, 연결되면 맞춰져요.</p>
     <p><b>AI(Gemini)</b>: 인터넷 주소 버전과 파일 버전에서는 구글 Gemini로 AI 기능을 써요. ⋯ → ☁️ 동기화·AI 설정에서 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">AI Studio</a>의 무료 API 키를 넣으면 AI 자동 정리, 설명 채우기, 모모, 일기 답장이 돼요. 프롬프트 영어·한글 번역은 키 없이도 돼요.</p>
     <p><b>이 기기에만 저장</b>: 다운로드한 HTML 파일을 더블클릭해서 열면 인터넷 없이도 쓸 수 있지만, 그 컴퓨터의 그 브라우저에만 저장돼요. 다른 기기로 옮기려면 백업을 쓰세요.</p>
     <p><b>백업하기</b>: ⋯ → "백업하기"를 누르면 모든 내용이 담긴 백업 글이 나와요. "복사하기"로 복사해서 메모장이나 메일에 붙여 보관하세요. 파일로 연 경우에는 "파일로 저장"도 돼요.</p>
@@ -984,9 +984,10 @@ function body(it){
   if(!o.tags) o.tags = [];
   return o;
 }
+let localOk = true;   // 마지막 기기 저장이 성공했는지 (동기화 기준을 저장해도 되는지 판단)
 function saveLocal(){
   if(mode === 'cloud') return;
-  const ok = lsSet(KEY, JSON.stringify(items)) && lsSet(CKEY, JSON.stringify(cols)) && lsSet(SKEY, JSON.stringify(subsCustom)) && lsSet(DKEY, JSON.stringify(diary)) && lsSet('moamoa.subsFull.v1', JSON.stringify(subsFull)) && lsSet('moamoa.prefs.v1', JSON.stringify(prefs));
+  const ok = localOk = lsSet(KEY, JSON.stringify(items)) && lsSet(CKEY, JSON.stringify(cols)) && lsSet(SKEY, JSON.stringify(subsCustom)) && lsSet(DKEY, JSON.stringify(diary)) && lsSet('moamoa.subsFull.v1', JSON.stringify(subsFull)) && lsSet('moamoa.prefs.v1', JSON.stringify(prefs));
   if(!ok) toast('저장 공간이 부족해요. 사진을 줄이거나 백업 후 정리해 주세요 😢');
   drvOnLocalSave();
 }
@@ -3944,9 +3945,11 @@ let drv = {};
 try{ drv = JSON.parse(lsGet(DRV_KEY) || '{}') || {}; }catch(e){ drv = {}; }
 if(!drv.clientId) delete drv.clientId;
 drv = Object.assign({clientId:DRV_DEFAULT_CID, connected:false, fileId:null, base:{}, lastSyncAt:null}, drv);
-const drvSave = () => lsSet(DRV_KEY, JSON.stringify(drv));
+/* 기기 저장이 실패한 상태로 새 base를 남기면, 다시 열었을 때 저장 못 한 카드가 "지운 카드"로 보여요. 그래서 예전 base를 그대로 둬요. */
+let drvBaseKept = drv.base;
+const drvSave = () => { if(localOk) drvBaseKept = drv.base; lsSet(DRV_KEY, JSON.stringify({...drv, base:drvBaseKept})); };
 let drvToken = null, drvExp = 0, drvGis = null, drvBusy = false, drvAgain = false, drvTimer = null, drvApplying = false;
-let drvStatus = 'off', drvErr = '';
+let drvStatus = 'off', drvErr = '', drvVer = null;   // drvVer: 마지막으로 맞춘 드라이브 파일 버전
 const drvHasToken = () => drvToken && Date.now() < drvExp - 60000;
 const isHttps = () => location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
 
@@ -3991,18 +3994,17 @@ async function drvLogin(first){
 async function drvApi(url, opts = {}){
   const r = await fetch(url, {...opts, headers:{Authorization:'Bearer ' + drvToken, ...(opts.headers || {})}});
   if(r.status === 401){ drvToken = null; const e = new Error('login'); e.login = true; throw e; }
-  if(!r.ok) throw new Error('드라이브 응답 오류 ' + r.status);
+  if(!r.ok){ const e = new Error('드라이브 응답 오류 ' + r.status); e.status = r.status; throw e; }
   return r;
 }
 async function drvFind(q){
-  const r = await (await drvApi(DRV_API + '/files?spaces=drive&fields=files(id)&q=' + encodeURIComponent(q + ' and trashed=false'))).json();
+  const r = await (await drvApi(DRV_API + '/files?spaces=drive&fields=files(id)&orderBy=createdTime&q=' + encodeURIComponent(q + ' and trashed=false'))).json();
   return r.files && r.files[0] ? r.files[0] : null;
 }
 async function drvEnsure(){
   if(drv.fileId){
     try{ const m = await (await drvApi(DRV_API + '/files/' + drv.fileId + '?fields=id,trashed')).json(); if(!m.trashed) return drv.fileId; }
-    catch(e){ if(e.login) throw e; }
-    drv.fileId = null;
+    catch(e){ if(e.status !== 404) throw e; }
   }
   let folder = await drvFind(`name='${DRV_FOLDER}' and mimeType='application/vnd.google-apps.folder'`);
   if(!folder) folder = await (await drvApi(DRV_API + '/files?fields=id', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:DRV_FOLDER, mimeType:'application/vnd.google-apps.folder'})})).json();
@@ -4013,7 +4015,17 @@ async function drvEnsure(){
     const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n{}\r\n--${b}--`;
     file = await (await drvApi(DRV_UP + '/files?uploadType=multipart&fields=id', {method:'POST', headers:{'Content-Type':'multipart/related; boundary=' + b}, body})).json();
   }
-  drv.fileId = file.id; drvSave(); return file.id;
+  // 드라이브 파일이 바뀌었으니 비교 기준(base)을 비워요. 안 비우면 기기의 카드가 "다른 기기에서 지운 카드"로 처리돼요.
+  drv.fileId = file.id; drv.base = {}; drvBaseKept = drv.base; drvVer = null; drvSave(); return file.id;
+}
+/* 드라이브 파일을 읽을 수 없으면 빈 데이터로 여기지 않고 멈춰요. 새로 만든 파일({})만 빈 것으로 봐요. */
+async function drvRead(id){
+  const txt = (await (await drvApi(DRV_API + '/files/' + id + '?alt=media')).text()).trim();
+  if((!txt || txt === '{}') && !Object.keys(drv.base).length) return {};
+  let d = null; try{ d = JSON.parse(txt); }catch(e){}
+  if(!d || d.format !== 'moamoa-sync' || !Array.isArray(d.items))
+    throw new Error('드라이브의 moamoa.json 파일이 손상되어 동기화를 멈췄어요. 이 기기의 내용은 그대로 있어요. 내 드라이브의 「모아모아」 폴더에서 moamoa.json을 지우고 다시 동기화하면 이 기기 내용으로 새로 만들어요.');
+  return d;
 }
 const drvVersion = async id => (await (await drvApi(DRV_API + '/files/' + id + '?fields=version')).json()).version;
 
@@ -4034,8 +4046,10 @@ function localData(){
   return {items, cols, diary, subs, prefs:{catOrder:prefs.catOrder || []}};
 }
 function hashRec(x){ const {up, ...rest} = x; return hashStr(JSON.stringify(rest)); }
-function drvMerge(L, R){
-  const base = drv.base || {}, out = new Map();
+const hashesOf = map => { const h = {}; for(const [k, v] of map) h[k] = hashRec(v); return h; };
+const sameHashes = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]); };
+function drvMerge(L, R, base){
+  const out = new Map();
   let conflicts = 0;
   for(const k of new Set([...L.keys(), ...R.keys()])){
     const l = L.get(k), r = R.get(k), b = base[k];
@@ -4060,7 +4074,6 @@ function dataOf(map){
   d.items.sort((a, b) => (pos.has(a.id) ? pos.get(a.id) : -1) - (pos.has(b.id) ? pos.get(b.id) : -1) || (b.at || 0) - (a.at || 0));
   return d;
 }
-const sigOf = map => [...map].map(([k, v]) => k + '=' + hashRec(v)).sort().join('|');
 
 async function drvSync(interactive){
   if(IS_FILE || !drv.connected) return;
@@ -4070,26 +4083,29 @@ async function drvSync(interactive){
     if(!interactive){ drvSet('login'); return; }
     try{ await drvLogin(false); }catch(e){ drvSet('login', e.message); toast(e.message); return; }
   }
-  drvBusy = true; drvSet('syncing');
+  drvBusy = true;
   try{
     const id = await drvEnsure();
-    let res, L;
-    for(let tries = 0; tries < 3; tries++){
-      const v = await drvVersion(id);
-      const txt = await (await drvApi(DRV_API + '/files/' + id + '?alt=media')).text();
-      let remote = {}; try{ remote = JSON.parse(txt || '{}') || {}; }catch(e){ remote = {}; }
-      L = snapOf(localData());
-      const R = snapOf(remote);
-      res = drvMerge(L, R);
-      const sig = sigOf(res.out);
-      if(sig !== sigOf(R) || remote.format !== 'moamoa-sync'){
+    // 양쪽 다 바뀐 게 없으면 버전만 확인하고 끝내요
+    if(!interactive && drvVer && await drvVersion(id) === drvVer && sameHashes(hashesOf(snapOf(localData())), drv.base)){ drvSet('ok'); return; }
+    drvSet('syncing');
+    let res;
+    for(let tries = 0; ; tries++){
+      if(tries === 4) throw new Error('다른 기기가 저장하는 중이에요. 잠시 뒤에 다시 맞출게요.');
+      let v = await drvVersion(id);
+      const R = snapOf(await drvRead(id));
+      const L = snapOf(structuredClone(localData()));   // 올리는 동안 고쳐도 섞이지 않게 복사본으로 비교
+      res = drvMerge(L, R, drv.base);
+      const outH = hashesOf(res.out);
+      if(!sameHashes(outH, hashesOf(R)) || !R.size){
         if(await drvVersion(id) !== v) continue;
-        const d = dataOf(res.out);
-        const body = JSON.stringify({app:'모아모아', format:'moamoa-sync', version:1, savedAt:new Date().toISOString(), ...d});
-        await drvApi(DRV_UP + '/files/' + id + '?uploadType=media', {method:'PATCH', headers:{'Content-Type':'application/json'}, body});
+        const body = JSON.stringify({app:'모아모아', format:'moamoa-sync', version:1, savedAt:new Date().toISOString(), ...dataOf(res.out)});
+        v = (await (await drvApi(DRV_UP + '/files/' + id + '?uploadType=media&fields=version', {method:'PATCH', headers:{'Content-Type':'application/json'}, body})).json()).version;
       }
-      if(sig !== sigOf(L)){
-        const d = dataOf(res.out);
+      // 올리는 동안 이 기기에서 고친 내용도 살려요
+      const now = snapOf(localData()), next = drvMerge(now, res.out, hashesOf(L)).out, nextH = hashesOf(next);
+      if(!sameHashes(nextH, hashesOf(now))){
+        const d = dataOf(next);
         drvApplying = true;
         items = d.items; cols = d.cols; diary = d.diary;
         subsCustom = {}; subsFull = {};
@@ -4098,9 +4114,10 @@ async function drvSync(interactive){
         saveLocal(); drvApplying = false;
         render();
       }
+      drv.base = outH; drvVer = v;
+      if(!sameHashes(nextH, outH)) drvAgain = true;
       break;
     }
-    drv.base = {}; for(const [k, v] of res.out) drv.base[k] = hashRec(v);
     drv.lastSyncAt = new Date().toISOString(); drvSave();
     drvSet('ok');
     if(res.conflicts) toast(`두 기기에서 같은 카드를 고쳐서, 나중에 고친 쪽으로 맞췄어요 (${res.conflicts}개)`);
@@ -4114,22 +4131,22 @@ async function drvSync(interactive){
   }
 }
 function drvSchedule(ms){ clearTimeout(drvTimer); if(drv.connected && !IS_FILE) drvTimer = setTimeout(() => drvSync(false), ms); }
-function drvOnLocalSave(){ if(drvApplying || IS_FILE || !drv.connected) return; if(drvHasToken()){ drvSet('wait'); drvSchedule(3000); } }
+function drvOnLocalSave(){ if(drvApplying || IS_FILE || !drv.connected) return; if(drvHasToken()){ drvSet('wait'); drvSchedule(1000); } }
 async function drvConnect(){
   await drvLogin(true);
-  drv.connected = true; drv.fileId = null; drv.base = {}; drvSave();
+  drv.connected = true; drv.fileId = null; drv.base = {}; drvBaseKept = drv.base; drvVer = null; drvSave();
   await drvSync(true);
   if(drvStatus === 'ok') toast('☁️ 구글 드라이브와 연결했어요! 이제 다른 기기에서도 같은 내용이 보여요');
 }
 function drvDisconnect(){
   if(drvToken && window.google && google.accounts){ try{ google.accounts.oauth2.revoke(drvToken, () => {}); }catch(e){} }
-  drvToken = null; drv.connected = false; drv.fileId = null; drv.base = {}; drvSave(); drvSet('off');
+  drvToken = null; drv.connected = false; drv.fileId = null; drv.base = {}; drvBaseKept = drv.base; drvVer = null; drvSave(); drvSet('off');
 }
 function drvStart(){
   window.addEventListener('online', () => drvSchedule(1000));
   window.addEventListener('offline', () => { if(drv.connected) drvSet('offline'); });
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && drvHasToken()) drvSchedule(500); });
-  setInterval(() => { if(document.visibilityState === 'visible' && drvHasToken()) drvSync(false); }, 120000);
+  setInterval(() => { if(document.visibilityState === 'visible' && drv.connected && drvHasToken() && !document.body.classList.contains('dragOn')) drvSync(false); }, 15000);
   drvSet(drv.connected ? 'login' : 'off');
 }
 
